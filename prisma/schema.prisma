@@ -19,6 +19,14 @@ enum Role {
   LIDERANCA
 }
 
+// Tipos de checklist suportados pelo sistema. GUARDA_VIDAS é a inspeção de
+// posto (por área/posto); LIDER_ABERTURA é a Lista de Inspeção Diária de
+// Abertura do parque inteiro, preenchida pela liderança/operações.
+enum ChecklistType {
+  GUARDA_VIDAS
+  LIDER_ABERTURA
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -70,12 +78,13 @@ model Post {
 // ---------------------------------------------------------------------------
 
 model ChecklistCategory {
-  id        String   @id @default(cuid())
-  name      String   @unique
-  order     Int      @default(0)
-  active    Boolean  @default(true)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id        String        @id @default(cuid())
+  name      String
+  type      ChecklistType @default(GUARDA_VIDAS)
+  order     Int           @default(0)
+  active    Boolean       @default(true)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
 
   items ChecklistItem[]
 }
@@ -104,28 +113,34 @@ enum ChecklistStatus {
 }
 
 model Checklist {
-  id        String          @id @default(cuid())
-  code      String          @unique // ex: CL-2026-000001
-  userId    String
-  areaId    String
-  postId    String
-  shift     String
-  date      DateTime        @default(now())
-  startTime DateTime        @default(now())
-  endTime   DateTime?
-  status    ChecklistStatus @default(EM_ANDAMENTO)
-  createdAt DateTime        @default(now())
-  updatedAt DateTime        @updatedAt
+  id          String          @id @default(cuid())
+  code        String          @unique // ex: CL-2026-000001
+  type        ChecklistType   @default(GUARDA_VIDAS)
+  userId      String
+  // Área/posto só se aplicam ao checklist de guarda-vidas (inspeção de
+  // posto). O checklist de abertura do líder cobre o parque inteiro.
+  areaId      String?
+  postId      String?
+  shift       String
+  date        DateTime        @default(now())
+  startTime   DateTime        @default(now())
+  endTime     DateTime?
+  status      ChecklistStatus @default(EM_ANDAMENTO)
+  // Campo livre "Outras observações" (usado no checklist de abertura do líder).
+  generalNotes String?
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
 
   user      User                @relation("ChecklistUser", fields: [userId], references: [id])
-  area      Area                @relation(fields: [areaId], references: [id])
-  post      Post                @relation(fields: [postId], references: [id])
+  area      Area?               @relation(fields: [areaId], references: [id])
+  post      Post?               @relation(fields: [postId], references: [id])
   responses ChecklistResponse[]
 }
 
 enum ResponseResult {
   CONFORME
   NAO_CONFORME
+  NAO_APLICAVEL
 }
 
 model ChecklistResponse {

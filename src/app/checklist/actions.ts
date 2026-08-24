@@ -3,10 +3,11 @@
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { requireSession } from "@/lib/permissions";
+import { requireSession, requireLeadership } from "@/lib/permissions";
 import { nextSequenceCode } from "@/lib/sequence";
 import { logAudit } from "@/lib/audit";
 import { savePhoto } from "@/lib/storage";
+import type { ChecklistType } from "@prisma/client";
 
 export async function startChecklist(formData: FormData) {
   const session = await requireSession();
@@ -29,10 +30,40 @@ export async function startChecklist(formData: FormData) {
   const checklist = await prisma.checklist.create({
     data: {
       code,
+      type: "GUARDA_VIDAS",
       userId: session.user.id,
       areaId,
       postId,
       shift,
+    },
+  });
+
+  await logAudit({
+    entityType: "Checklist",
+    entityId: checklist.id,
+    action: "CREATE",
+    userId: session.user.id,
+    newValue: code,
+  });
+
+  redirect(`/checklist/${checklist.id}`);
+}
+
+/**
+ * Inicia o Checklist de Abertura do Líder de Operações — cobre o parque
+ * inteiro (sem área/posto), sempre no turno de abertura.
+ */
+export async function startLeaderChecklist() {
+  const session = await requireLeadership();
+
+  const code = await nextSequenceCode("CL");
+
+  const checklist = await prisma.checklist.create({
+    data: {
+      code,
+      type: "LIDER_ABERTURA",
+      userId: session.user.id,
+      shift: "Abertura",
     },
   });
 
@@ -58,7 +89,21 @@ async function getOwnedChecklist(checklistId: string, userId: string, role: stri
   return checklist;
 }
 
-export async function markConforme(checklistId: string, itemId: string) {
+async function countActiveItemsForType(type: ChecklistType) {
+  return prisma.checklistItem.count({
+    where: { active: true, category: { type, active: true } },
+  });
+}
+
+/**
+ * Marca um item como CONFORME ou NÃO APLICÁVEL (N/A). NÃO CONFORME nunca
+ * passa por aqui — sempre abre o formulário de não conformidade.
+ */
+export async function markResponse(
+  checklistId: string,
+  itemId: string,
+  result: "CONFORME" | "NAO_APLICAVEL"
+) {
   const session = await requireSession();
   const checklist = await getOwnedChecklist(
     checklistId,
@@ -67,6 +112,9 @@ export async function markConforme(checklistId: string, itemId: string) {
   );
   if (checklist.status !== "EM_ANDAMENTO") {
     throw new Error("Este checklist já foi concluído.");
+  }
+  if (result === "NAO_APLICAVEL" && checklist.type !== "LIDER_ABERTURA") {
+    throw new Error("Opção Não Aplicável não disponível para este checklist.");
   }
 
   const existing = await prisma.checklistResponse.findUnique({
@@ -78,18 +126,18 @@ export async function markConforme(checklistId: string, itemId: string) {
     // no histórico (nunca é apagada) — apenas não é mais o estado atual do item.
     await prisma.checklistResponse.update({
       where: { id: existing.id },
-      data: { result: "CONFORME", respondedAt: new Date() },
+      data: { result, respondedAt: new Date() },
     });
   } else {
     await prisma.checklistResponse.create({
-      data: { checklistId, itemId, result: "CONFORME" },
+      data: { checklistId, itemId, result },
     });
   }
 
   revalidatePath(`/checklist/${checklistId}`);
 }
 
-export async function finishChecklist(checklistId: string) {
+export async function finishChecklist(checklistId: string, formData?: FormData) {
   const session = await requireSession();
   const checklist = await getOwnedChecklist(
     checklistId,
@@ -100,7 +148,7 @@ export async function finishChecklist(checklistId: string) {
     redirect(`/checklist/${checklistId}/concluido`);
   }
 
-  const totalItems = await prisma.checklistItem.count({ where: { active: true } });
+  const totalItems = await countActiveItemsForType(checklist.type);
   const totalResponses = await prisma.checklistResponse.count({
     where: { checklistId },
   });
@@ -111,9 +159,17 @@ export async function finishChecklist(checklistId: string) {
     );
   }
 
+  const generalNotes = formData
+    ? String(formData.get("generalNotes") ?? "").trim() || null
+    : undefined;
+
   await prisma.checklist.update({
     where: { id: checklistId },
-    data: { status: "CONCLUIDO", endTime: new Date() },
+    data: {
+      status: "CONCLUIDO",
+      endTime: new Date(),
+      ...(generalNotes !== undefined ? { generalNotes } : {}),
+    },
   });
 
   await logAudit({

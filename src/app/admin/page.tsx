@@ -2,6 +2,8 @@ import { auth } from "@/auth";
 import { prisma } from "@/lib/prisma";
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/ui/Card";
+import { CHECKLIST_TYPE_LABELS } from "@/lib/labels";
+import type { ChecklistType } from "@prisma/client";
 import {
   createArea,
   createPost,
@@ -14,6 +16,80 @@ import {
   toggleItem,
   toggleUser,
 } from "./actions";
+
+function CategoryItemsSection({
+  type,
+  categories,
+  items,
+}: {
+  type: ChecklistType;
+  categories: { id: string; name: string; active: boolean }[];
+  items: { id: string; label: string; active: boolean; category: { name: string } }[];
+}) {
+  return (
+    <>
+      <details className="group">
+        <summary className="cursor-pointer font-bold text-brand-900 py-2">
+          Categorias — {CHECKLIST_TYPE_LABELS[type]} ({categories.length})
+        </summary>
+        <Card className="p-4 flex flex-col gap-3">
+          <form action={createCategory} className="flex gap-2">
+            <input type="hidden" name="type" value={type} />
+            <input
+              name="name"
+              required
+              placeholder="Nome da categoria"
+              className="flex-1 rounded-lg border-2 border-brand-200 px-3 py-2"
+            />
+            <button className="rounded-lg bg-brand-600 text-white font-semibold px-4 py-2 text-sm">
+              Adicionar
+            </button>
+          </form>
+          <ul className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+            {categories.map((c) => (
+              <li key={c.id} className="flex items-center justify-between border-b border-brand-50 pb-2">
+                <span className="text-sm text-brand-900">{c.name}</span>
+                <ToggleForm action={toggleCategory.bind(null, c.id)} active={c.active} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </details>
+
+      <details className="group">
+        <summary className="cursor-pointer font-bold text-brand-900 py-2">
+          Itens — {CHECKLIST_TYPE_LABELS[type]} ({items.length})
+        </summary>
+        <Card className="p-4 flex flex-col gap-3">
+          <form action={createItem} className="flex flex-col sm:flex-row gap-2">
+            <select name="categoryId" required className="rounded-lg border-2 border-brand-200 px-3 py-2 bg-white">
+              {categories.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+            <input
+              name="label"
+              required
+              placeholder="Descrição do item"
+              className="flex-1 rounded-lg border-2 border-brand-200 px-3 py-2"
+            />
+            <button className="rounded-lg bg-brand-600 text-white font-semibold px-4 py-2 text-sm">
+              Adicionar
+            </button>
+          </form>
+          <ul className="flex flex-col gap-2 max-h-96 overflow-y-auto">
+            {items.map((i) => (
+              <li key={i.id} className="flex items-center justify-between border-b border-brand-50 pb-2">
+                <span className="text-sm text-brand-900">{i.label} <span className="text-brand-500">— {i.category.name}</span></span>
+                <ToggleForm action={toggleItem.bind(null, i.id)} active={i.active} />
+              </li>
+            ))}
+          </ul>
+        </Card>
+      </details>
+    </>
+  );
+}
 
 function ToggleForm({
   action,
@@ -49,6 +125,11 @@ export default async function AdminPage() {
     prisma.checklistItem.findMany({ orderBy: { order: "asc" }, include: { category: true } }),
     prisma.user.findMany({ orderBy: { name: "asc" } }),
   ]);
+
+  const guardCategories = categories.filter((c) => c.type === "GUARDA_VIDAS");
+  const liderCategories = categories.filter((c) => c.type === "LIDER_ABERTURA");
+  const guardItems = items.filter((i) => i.category.type === "GUARDA_VIDAS");
+  const liderItems = items.filter((i) => i.category.type === "LIDER_ABERTURA");
 
   return (
     <div className="flex-1 flex flex-col bg-background">
@@ -118,64 +199,16 @@ export default async function AdminPage() {
           </Card>
         </details>
 
-        <details className="group">
-          <summary className="cursor-pointer font-bold text-brand-900 py-2">
-            Categorias do checklist ({categories.length})
-          </summary>
-          <Card className="p-4 flex flex-col gap-3">
-            <form action={createCategory} className="flex gap-2">
-              <input
-                name="name"
-                required
-                placeholder="Nome da categoria"
-                className="flex-1 rounded-lg border-2 border-brand-200 px-3 py-2"
-              />
-              <button className="rounded-lg bg-brand-600 text-white font-semibold px-4 py-2 text-sm">
-                Adicionar
-              </button>
-            </form>
-            <ul className="flex flex-col gap-2">
-              {categories.map((c) => (
-                <li key={c.id} className="flex items-center justify-between border-b border-brand-50 pb-2">
-                  <span className="text-sm text-brand-900">{c.name}</span>
-                  <ToggleForm action={toggleCategory.bind(null, c.id)} active={c.active} />
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </details>
-
-        <details className="group">
-          <summary className="cursor-pointer font-bold text-brand-900 py-2">
-            Itens do checklist ({items.length})
-          </summary>
-          <Card className="p-4 flex flex-col gap-3">
-            <form action={createItem} className="flex flex-col sm:flex-row gap-2">
-              <select name="categoryId" required className="rounded-lg border-2 border-brand-200 px-3 py-2 bg-white">
-                {categories.map((c) => (
-                  <option key={c.id} value={c.id}>{c.name}</option>
-                ))}
-              </select>
-              <input
-                name="label"
-                required
-                placeholder="Descrição do item"
-                className="flex-1 rounded-lg border-2 border-brand-200 px-3 py-2"
-              />
-              <button className="rounded-lg bg-brand-600 text-white font-semibold px-4 py-2 text-sm">
-                Adicionar
-              </button>
-            </form>
-            <ul className="flex flex-col gap-2 max-h-96 overflow-y-auto">
-              {items.map((i) => (
-                <li key={i.id} className="flex items-center justify-between border-b border-brand-50 pb-2">
-                  <span className="text-sm text-brand-900">{i.label} <span className="text-brand-500">— {i.category.name}</span></span>
-                  <ToggleForm action={toggleItem.bind(null, i.id)} active={i.active} />
-                </li>
-              ))}
-            </ul>
-          </Card>
-        </details>
+        <CategoryItemsSection
+          type="GUARDA_VIDAS"
+          categories={guardCategories}
+          items={guardItems}
+        />
+        <CategoryItemsSection
+          type="LIDER_ABERTURA"
+          categories={liderCategories}
+          items={liderItems}
+        />
 
         <details className="group">
           <summary className="cursor-pointer font-bold text-brand-900 py-2">

@@ -4,8 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { AppHeader } from "@/components/AppHeader";
 import { Card } from "@/components/ui/Card";
 import { PriorityBadge, StatusBadge } from "@/components/ui/Badges";
-import { STATUS_LABELS, PRIORITY_LABELS } from "@/lib/labels";
-import type { OccurrenceStatus, Priority, Prisma } from "@prisma/client";
+import { STATUS_LABELS, PRIORITY_LABELS, CHECKLIST_TYPE_LABELS } from "@/lib/labels";
+import type { ChecklistType, OccurrenceStatus, Priority, Prisma } from "@prisma/client";
 
 function StatTile({
   label,
@@ -46,6 +46,7 @@ export default async function LeadershipPanelPage({
 
   const dateFrom = get("dateFrom");
   const dateTo = get("dateTo");
+  const checklistType = get("checklistType");
   const guardId = get("guardId");
   const areaId = get("areaId");
   const postId = get("postId");
@@ -80,8 +81,8 @@ export default async function LeadershipPanelPage({
     byPriorityRaw.map((r) => [r.priority ?? "SEM_PRIORIDADE", r._count])
   ) as Record<string, number>;
 
-  const [guards, areas, posts, categories, items] = await Promise.all([
-    prisma.user.findMany({ where: { role: "GUARDA_VIDAS" }, orderBy: { name: "asc" } }),
+  const [performers, areas, posts, categories, items] = await Promise.all([
+    prisma.user.findMany({ where: { active: true }, orderBy: { name: "asc" } }),
     prisma.area.findMany({ orderBy: { name: "asc" } }),
     prisma.post.findMany({ orderBy: { name: "asc" } }),
     prisma.checklistCategory.findMany({ orderBy: { order: "asc" } }),
@@ -100,9 +101,10 @@ export default async function LeadershipPanelPage({
       ...(dateTo ? { lte: new Date(`${dateTo}T23:59:59`) } : {}),
     };
   }
-  if (guardId || areaId || postId) {
+  if (checklistType || guardId || areaId || postId) {
     where.checklistResponse = {
       checklist: {
+        ...(checklistType ? { type: checklistType as ChecklistType } : {}),
         ...(guardId ? { userId: guardId } : {}),
         ...(areaId ? { areaId } : {}),
         ...(postId ? { postId } : {}),
@@ -171,10 +173,18 @@ export default async function LeadershipPanelPage({
                 <input type="date" name="dateTo" defaultValue={dateTo} className="w-full rounded-lg border border-brand-200 px-2 py-2" />
               </div>
               <div>
-                <label className="block font-medium text-brand-800 mb-1">Guarda-vidas</label>
+                <label className="block font-medium text-brand-800 mb-1">Tipo de checklist</label>
+                <select name="checklistType" defaultValue={checklistType} className="w-full rounded-lg border border-brand-200 px-2 py-2 bg-white">
+                  <option value="">Todos</option>
+                  <option value="GUARDA_VIDAS">{CHECKLIST_TYPE_LABELS.GUARDA_VIDAS}</option>
+                  <option value="LIDER_ABERTURA">{CHECKLIST_TYPE_LABELS.LIDER_ABERTURA}</option>
+                </select>
+              </div>
+              <div>
+                <label className="block font-medium text-brand-800 mb-1">Realizado por</label>
                 <select name="guardId" defaultValue={guardId} className="w-full rounded-lg border border-brand-200 px-2 py-2 bg-white">
                   <option value="">Todos</option>
-                  {guards.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
+                  {performers.map((g) => <option key={g.id} value={g.id}>{g.name}</option>)}
                 </select>
               </div>
               <div>
@@ -264,8 +274,10 @@ export default async function LeadershipPanelPage({
                   </div>
                   <p className="text-sm font-medium text-brand-900">{occ.item.label}</p>
                   <p className="text-xs text-brand-600">
-                    {occ.checklistResponse.checklist.area.name} —{" "}
-                    {occ.checklistResponse.checklist.post.name} · {occ.checklistResponse.checklist.user.name}
+                    {occ.checklistResponse.checklist.area && occ.checklistResponse.checklist.post
+                      ? `${occ.checklistResponse.checklist.area.name} — ${occ.checklistResponse.checklist.post.name} · `
+                      : `${CHECKLIST_TYPE_LABELS.LIDER_ABERTURA} · `}
+                    {occ.checklistResponse.checklist.user.name}
                   </p>
                   <div className="flex gap-2 flex-wrap">
                     <PriorityBadge priority={occ.priority} />

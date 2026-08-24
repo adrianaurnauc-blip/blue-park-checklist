@@ -6,6 +6,19 @@ registrarem não conformidades com fotos. A liderança analisa, classifica a
 prioridade, acompanha o chamado no Infraspeak (registro manual, sem
 integração automática ainda) e encerra a ocorrência.
 
+O sistema tem **dois tipos de checklist**:
+
+1. **Checklist Guarda-Vidas** — inspeção de posto (área/posto/turno), aberto
+   a todos os guarda-vidas.
+2. **Checklist de Abertura — Líder de Operações** — a Lista de Inspeção
+   Diária de Abertura do parque inteiro (36 categorias, 171 itens,
+   transcrita da planilha fornecida pela Blue Park), com opção de marcar
+   item como **Não Aplicável (N/A)** além de Conforme/Não Conforme. Só
+   usuários com perfil Liderança podem iniciar este checklist.
+
+Ambos usam o mesmo fluxo de não conformidade, numeração de ocorrência,
+painel da liderança e histórico de auditoria.
+
 Este arquivo explica, passo a passo e sem pressupor conhecimento técnico,
 como colocar o sistema para rodar no seu computador.
 

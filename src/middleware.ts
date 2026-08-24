@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/auth";
 
-const LEADERSHIP_PREFIXES = ["/painel", "/admin"];
+const LEADERSHIP_PREFIXES = ["/painel", "/admin", "/checklist/lider"];
 const PUBLIC_PATHS = ["/login"];
 
 export default auth((req) => {

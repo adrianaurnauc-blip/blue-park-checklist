@@ -6,6 +6,7 @@ import { Card } from "@/components/ui/Card";
 import { PriorityBadge, StatusBadge } from "@/components/ui/Badges";
 import { OccurrenceLeadershipForm } from "./OccurrenceLeadershipForm";
 import { getInfraspeakManualUrl } from "@/lib/integrations/infraspeak";
+import { CHECKLIST_TYPE_LABELS } from "@/lib/labels";
 
 export default async function OccurrenceDetailPage({
   params,
@@ -60,10 +61,13 @@ export default async function OccurrenceDetailPage({
         </div>
 
         <Card className="p-4 flex flex-col gap-1 text-sm text-brand-800">
+          <p><strong>Checklist:</strong> {CHECKLIST_TYPE_LABELS[checklist.type]}</p>
           <p><strong>Item não conforme:</strong> {occurrence.item.label}</p>
           <p><strong>Categoria:</strong> {occurrence.item.category.name}</p>
-          <p><strong>Área/Posto:</strong> {checklist.area.name} — {checklist.post.name}</p>
-          <p><strong>Guarda-vidas:</strong> {checklist.user.name}</p>
+          {checklist.area && checklist.post && (
+            <p><strong>Área/Posto:</strong> {checklist.area.name} — {checklist.post.name}</p>
+          )}
+          <p><strong>Responsável pelo checklist:</strong> {checklist.user.name}</p>
           <p><strong>Data:</strong> {occurrence.createdAt.toLocaleDateString("pt-BR")} às {occurrence.createdAt.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
         </Card>
 

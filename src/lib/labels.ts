@@ -1,4 +1,9 @@
-import type { OccurrenceStatus, Priority } from "@prisma/client";
+import type { ChecklistType, OccurrenceStatus, Priority } from "@prisma/client";
+
+export const CHECKLIST_TYPE_LABELS: Record<ChecklistType, string> = {
+  GUARDA_VIDAS: "Checklist Guarda-Vidas",
+  LIDER_ABERTURA: "Checklist de Abertura — Líder de Operações",
+};
 
 export const PRIORITY_LABELS: Record<Priority, string> = {
   MEDIO: "Médio",

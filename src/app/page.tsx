@@ -34,6 +34,11 @@ export default async function HomePage() {
             </LinkButton>
           )}
           <LinkButton href="/checklist/novo">▶ Iniciar Checklist</LinkButton>
+          {user.role === "LIDERANCA" && (
+            <LinkButton href="/checklist/lider/novo" variant="secondary">
+              🌅 Checklist de Abertura (Líder)
+            </LinkButton>
+          )}
           <LinkButton href="/minhas-ocorrencias" variant="secondary">
             📋 Minhas Ocorrências
           </LinkButton>

@@ -5,7 +5,7 @@ import bcrypt from "bcryptjs";
 import { prisma } from "@/lib/prisma";
 import { requireLeadership } from "@/lib/permissions";
 import { logAudit } from "@/lib/audit";
-import type { Role } from "@prisma/client";
+import type { ChecklistType, Role } from "@prisma/client";
 
 function revalidateAdmin() {
   revalidatePath("/admin");
@@ -71,9 +71,10 @@ export async function togglePost(id: string) {
 export async function createCategory(formData: FormData) {
   const session = await requireLeadership();
   const name = String(formData.get("name") ?? "").trim();
+  const type = (String(formData.get("type") ?? "GUARDA_VIDAS") as ChecklistType);
   if (!name) throw new Error("Informe o nome da categoria.");
-  const count = await prisma.checklistCategory.count();
-  const category = await prisma.checklistCategory.create({ data: { name, order: count } });
+  const count = await prisma.checklistCategory.count({ where: { type } });
+  const category = await prisma.checklistCategory.create({ data: { name, type, order: count } });
   await logAudit({ entityType: "ChecklistCategory", entityId: category.id, action: "CREATE", userId: session.user.id, newValue: name });
   revalidateAdmin();
 }

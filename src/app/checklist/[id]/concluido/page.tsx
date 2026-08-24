@@ -4,6 +4,7 @@ import { prisma } from "@/lib/prisma";
 import { AppHeader } from "@/components/AppHeader";
 import { LinkButton } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { CHECKLIST_TYPE_LABELS } from "@/lib/labels";
 
 export default async function ChecklistDonePage({
   params,
@@ -61,12 +62,17 @@ export default async function ChecklistDonePage({
 
         <Card className="w-full p-4 text-left text-sm text-brand-700">
           <p>
-            <strong>Código do checklist:</strong> {checklist.code}
+            <strong>Tipo:</strong> {CHECKLIST_TYPE_LABELS[checklist.type]}
           </p>
           <p>
-            <strong>Área/Posto:</strong> {checklist.area.name} —{" "}
-            {checklist.post.name}
+            <strong>Código do checklist:</strong> {checklist.code}
           </p>
+          {checklist.area && checklist.post && (
+            <p>
+              <strong>Área/Posto:</strong> {checklist.area.name} —{" "}
+              {checklist.post.name}
+            </p>
+          )}
           <p>
             <strong>Início:</strong>{" "}
             {checklist.startTime.toLocaleTimeString("pt-BR", {
@@ -80,6 +86,15 @@ export default async function ChecklistDonePage({
             })}
           </p>
         </Card>
+
+        {checklist.generalNotes && (
+          <Card className="w-full p-4 text-left text-sm text-brand-700">
+            <p className="font-semibold text-brand-900 mb-1">
+              Outras Observações
+            </p>
+            <p>{checklist.generalNotes}</p>
+          </Card>
+        )}
 
         {nonConformities.length > 0 && (
           <div className="w-full flex flex-col gap-2 text-left">
@@ -104,7 +119,15 @@ export default async function ChecklistDonePage({
         )}
 
         <div className="w-full flex flex-col gap-3 mt-2">
-          <LinkButton href="/checklist/novo">Iniciar Novo Checklist</LinkButton>
+          <LinkButton
+            href={
+              checklist.type === "LIDER_ABERTURA"
+                ? "/checklist/lider/novo"
+                : "/checklist/novo"
+            }
+          >
+            Iniciar Novo Checklist
+          </LinkButton>
           <LinkButton href="/" variant="secondary">
             Voltar ao Início
           </LinkButton>
