@@ -1,0 +1,266 @@
+// Blue Park Foz — Checklist Digital de Inspeção dos Guarda-Vidas
+// Banco de dados relacional (SQLite para desenvolvimento/MVP).
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// ---------------------------------------------------------------------------
+// USUÁRIOS E PERMISSÕES
+// ---------------------------------------------------------------------------
+
+enum Role {
+  GUARDA_VIDAS
+  LIDERANCA
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String
+  role         Role     @default(GUARDA_VIDAS)
+  active       Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  checklists          Checklist[]      @relation("ChecklistUser")
+  analyzedOccurrences  NonConformity[] @relation("AnalyzedBy")
+  closedOccurrences    NonConformity[] @relation("ClosedBy")
+  createdOccurrences   NonConformity[] @relation("CreatedBy")
+  auditLogs            AuditLog[]
+}
+
+// ---------------------------------------------------------------------------
+// ÁREAS E POSTOS (cadastráveis pela liderança)
+// ---------------------------------------------------------------------------
+
+model Area {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  posts      Post[]
+  checklists Checklist[]
+}
+
+model Post {
+  id        String   @id @default(cuid())
+  name      String
+  areaId    String
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  area       Area        @relation(fields: [areaId], references: [id])
+  checklists Checklist[]
+
+  @@unique([areaId, name])
+}
+
+// ---------------------------------------------------------------------------
+// ESTRUTURA DO CHECKLIST (categorias e itens cadastráveis pela liderança)
+// ---------------------------------------------------------------------------
+
+model ChecklistCategory {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  order     Int      @default(0)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  items ChecklistItem[]
+}
+
+model ChecklistItem {
+  id         String   @id @default(cuid())
+  categoryId String
+  label      String
+  order      Int      @default(0)
+  active     Boolean  @default(true)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  category         ChecklistCategory   @relation(fields: [categoryId], references: [id])
+  responses        ChecklistResponse[]
+  nonConformities  NonConformity[]
+}
+
+// ---------------------------------------------------------------------------
+// EXECUÇÃO DO CHECKLIST
+// ---------------------------------------------------------------------------
+
+enum ChecklistStatus {
+  EM_ANDAMENTO
+  CONCLUIDO
+}
+
+model Checklist {
+  id        String          @id @default(cuid())
+  code      String          @unique // ex: CL-2026-000001
+  userId    String
+  areaId    String
+  postId    String
+  shift     String
+  date      DateTime        @default(now())
+  startTime DateTime        @default(now())
+  endTime   DateTime?
+  status    ChecklistStatus @default(EM_ANDAMENTO)
+  createdAt DateTime        @default(now())
+  updatedAt DateTime        @updatedAt
+
+  user      User                @relation("ChecklistUser", fields: [userId], references: [id])
+  area      Area                @relation(fields: [areaId], references: [id])
+  post      Post                @relation(fields: [postId], references: [id])
+  responses ChecklistResponse[]
+}
+
+enum ResponseResult {
+  CONFORME
+  NAO_CONFORME
+}
+
+model ChecklistResponse {
+  id          String         @id @default(cuid())
+  checklistId String
+  itemId      String
+  result      ResponseResult
+  respondedAt DateTime       @default(now())
+
+  checklist      Checklist       @relation(fields: [checklistId], references: [id])
+  item           ChecklistItem   @relation(fields: [itemId], references: [id])
+  nonConformity  NonConformity?
+
+  @@unique([checklistId, itemId])
+}
+
+// ---------------------------------------------------------------------------
+// NÃO CONFORMIDADES / OCORRÊNCIAS
+// ---------------------------------------------------------------------------
+
+enum YesNo {
+  SIM
+  NAO
+}
+
+enum Isolation {
+  SIM
+  NAO
+  NAO_SE_APLICA
+}
+
+enum Priority {
+  MEDIO
+  ALTA
+  URGENTE
+  INTERVENCAO_IMEDIATA
+}
+
+enum OccurrenceStatus {
+  NOVA
+  EM_ANALISE
+  AGUARDANDO_MANUTENCAO
+  CHAMADO_ABERTO
+  EM_EXECUCAO
+  RESOLVIDA
+  ENCERRADA
+  CANCELADA
+}
+
+model NonConformity {
+  id                  String   @id @default(cuid())
+  code                String   @unique // ex: NC-2026-000001
+
+  checklistResponseId String   @unique
+  checklistId          String
+  itemId                String
+
+  description         String
+  immediateRisk       YesNo
+  needsMaintenance     YesNo
+  isolation            Isolation
+  isolationNote        String?
+  observations         String?
+
+  // Definidos pela LIDERANÇA (nunca pelo guarda-vidas)
+  priority              Priority?
+  priorityJustification String?
+  status                OccurrenceStatus @default(NOVA)
+
+  analyzedById   String?
+  analyzedAt     DateTime?
+  leadershipNotes String?
+
+  // Reservado para integração futura com o Infraspeak (ver lib/integrations/infraspeak.ts)
+  infraspeakTicketNumber String?
+  infraspeakOpenedAt     DateTime?
+
+  createdById String
+  createdAt   DateTime @default(now())
+  closedById  String?
+  closedAt    DateTime?
+  updatedAt   DateTime @updatedAt
+
+  checklistResponse ChecklistResponse    @relation(fields: [checklistResponseId], references: [id])
+  item              ChecklistItem        @relation(fields: [itemId], references: [id])
+  createdBy         User                 @relation("CreatedBy", fields: [createdById], references: [id])
+  analyzedBy        User?                @relation("AnalyzedBy", fields: [analyzedById], references: [id])
+  closedBy          User?                @relation("ClosedBy", fields: [closedById], references: [id])
+  photos            Photo[]
+  maintenanceRequests MaintenanceRequest[]
+}
+
+model Photo {
+  id              String   @id @default(cuid())
+  nonConformityId String
+  url             String
+  uploadedAt      DateTime @default(now())
+
+  nonConformity NonConformity @relation(fields: [nonConformityId], references: [id])
+}
+
+// Preparado para a futura integração com o Infraspeak (histórico de chamados).
+model MaintenanceRequest {
+  id                     String   @id @default(cuid())
+  nonConformityId        String
+  infraspeakTicketNumber String?
+  openedAt               DateTime @default(now())
+  notes                  String?
+
+  nonConformity NonConformity @relation(fields: [nonConformityId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// AUDITORIA
+// ---------------------------------------------------------------------------
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  entityType String // "NonConformity" | "Checklist" | ...
+  entityId   String
+  action     String // "CREATE" | "STATUS_CHANGE" | "PRIORITY_SET" | ...
+  field      String?
+  oldValue   String?
+  newValue   String?
+  userId     String?
+  createdAt  DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id])
+}
+
+// ---------------------------------------------------------------------------
+// CONTADORES (para gerar números sequenciais por ano: CL-YYYY-###### / NC-YYYY-######)
+// ---------------------------------------------------------------------------
+
+model SequenceCounter {
+  key   String @id // ex: "CHECKLIST-2026", "NC-2026"
+  value Int    @default(0)
+}
