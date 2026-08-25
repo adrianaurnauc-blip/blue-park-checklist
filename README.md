@@ -92,14 +92,83 @@ normalmente.
 Para **desligar** o sistema, volte ao Terminal e aperte `Ctrl + C`.
 
 > **Importante:** esta forma de rodar (`npm run dev`) é para uso local/teste
-> no seu computador. Para o sistema ficar disponível para todos os
-> guarda-vidas pela internet, ele precisa ser publicado em um servidor —
-> fale com o time técnico sobre isso quando estiver pronto para essa etapa
-> (é um passo de hospedagem, não muda o código do sistema).
+> no seu computador — só funciona enquanto ele estiver ligado. Para o
+> sistema ficar disponível na internet, para todos os guarda-vidas
+> acessarem pelo celular a qualquer hora, veja a próxima seção.
 
 ---
 
-## 5. Usuários de teste já cadastrados
+## 5. Publicando na internet (para uso real, pelo celular)
+
+Isso coloca o sistema em um endereço público (ex:
+`https://blue-park-checklist.vercel.app`), acessível de qualquer celular
+com internet, sem precisar do seu computador ligado. Vamos usar a
+**Vercel** (gratuita para este uso), que hospeda o site e já oferece banco
+de dados e armazenamento de fotos integrados — tudo pelo mesmo painel.
+
+O código já está preparado para isso (usa PostgreSQL e Vercel Blob em
+produção automaticamente; localmente continua tudo igual, sem mudar nada
+do que você já configurou).
+
+### 5.1. Criar conta na Vercel
+1. Acesse **https://vercel.com/signup**
+2. Escolha **"Continue with GitHub"** e entre com a mesma conta do GitHub
+   onde está o código do sistema.
+
+### 5.2. Importar o projeto
+1. No painel da Vercel, clique em **"Add New..."** → **"Project"**.
+2. Encontre o repositório `blue-park-checklist` na lista e clique em
+   **"Import"**.
+3. Na tela de configuração, **não clique em Deploy ainda** — antes,
+   precisamos criar o banco de dados e o armazenamento de fotos (próximos
+   passos). Pode deixar essa aba aberta e seguir.
+
+### 5.3. Criar o banco de dados (Postgres)
+1. Ainda na tela do projeto na Vercel, vá na aba **"Storage"**.
+2. Clique em **"Create Database"** → escolha **"Postgres"** (pode aparecer
+   como "Neon Postgres") → confirme a criação e **conecte ao projeto**
+   quando for perguntado.
+3. Isso preenche sozinho a variável `DATABASE_URL` do projeto — não
+   precisa copiar/colar nada.
+
+### 5.4. Criar o armazenamento de fotos (Blob)
+1. Na mesma aba **"Storage"**, clique em **"Create Database"** de novo →
+   escolha **"Blob"** → confirme e **conecte ao projeto**.
+2. Isso preenche sozinho a variável `BLOB_READ_WRITE_TOKEN`.
+
+### 5.5. Configurar a senha de autenticação
+1. Vá na aba **"Settings"** → **"Environment Variables"** do projeto.
+2. Adicione uma variável:
+   - Nome: `AUTH_SECRET`
+   - Valor: qualquer texto longo e aleatório (ex: cole 40 caracteres
+     aleatórios de letras/números). Se tiver o sistema rodando localmente,
+     pode gerar um digitando `npx auth secret` no Terminal, dentro da
+     pasta do projeto, e copiar o valor gerado.
+3. Salve.
+
+### 5.6. Publicar
+1. Volte para a tela de deploy do projeto (ou vá em **"Deployments"** →
+   **"Redeploy"** se já tiver saído dela) e clique em **"Deploy"**.
+2. Aguarde alguns minutos — a Vercel instala tudo, cria as tabelas no
+   banco e já cadastra os itens do checklist automaticamente.
+3. Ao terminar, a Vercel mostra o endereço público do sistema (algo como
+   `https://blue-park-checklist-xxxx.vercel.app`). Esse é o link para os
+   guarda-vidas e a liderança usarem, inclusive salvando como atalho na
+   tela inicial do celular.
+
+### 5.7. Depois do primeiro deploy
+Os usuários de teste (seção 6 abaixo) já estarão cadastrados. **Antes de
+usar com dados reais**, entre como Liderança, vá em
+**Administração → Usuários**, cadastre os usuários reais (guarda-vidas e
+liderança) e **desative** os dois usuários de teste.
+
+Sempre que você (ou quem for mexer no código depois) enviar uma mudança
+para o GitHub, a Vercel publica a atualização sozinha automaticamente —
+não precisa repetir os passos acima, só o 5.6 é automático a partir daí.
+
+---
+
+## 6. Usuários de teste já cadastrados
 
 O comando `npm run setup` já cria dois usuários para você testar o sistema
 imediatamente:
@@ -116,7 +185,7 @@ logado como um usuário de perfil Liderança.
 
 ---
 
-## 6. O que você precisa cadastrar antes do uso real
+## 7. O que você precisa cadastrar antes do uso real
 
 O sistema já vem com os itens de checklist descritos no escopo do projeto
 (Equipamentos de Salvamento, Comunicação, Condições do Posto, Área Aquática,
@@ -135,7 +204,7 @@ substituídos pelos nomes reais do Blue Park. Como Liderança, acesse
 
 ---
 
-## 7. Como testar o fluxo completo
+## 8. Como testar o fluxo completo
 
 1. Entre como **Guarda-Vidas** → **Iniciar Checklist** → escolha
    área/posto/turno → responda os itens como **Conforme** ou
@@ -153,19 +222,22 @@ substituídos pelos nomes reais do Blue Park. Como Liderança, acesse
 
 ---
 
-## 8. Estrutura do projeto (para quem for dar manutenção técnica)
+## 9. Estrutura do projeto (para quem for dar manutenção técnica)
 
 - **Next.js 16 (App Router) + TypeScript** — framework web full-stack.
-- **Prisma ORM + SQLite** (`prisma/schema.prisma`, `prisma/dev.db`) — banco
-  de dados relacional. Para produção com múltiplos usuários simultâneos,
-  recomenda-se migrar para PostgreSQL (troca simples no Prisma).
+- **Prisma ORM**, com dois datasources: **SQLite** localmente
+  (`prisma/schema.prisma`, `prisma/dev.db`) e **PostgreSQL** em produção.
+  `prisma/schema.production.prisma` é **gerado automaticamente** a partir
+  de `prisma/schema.prisma` pelo script `scripts/prepare-production-schema.mjs`
+  (rodado pelo comando `npm run vercel-build`) — nunca edite esse arquivo
+  gerado à mão, ele não é commitado.
 - **NextAuth (Auth.js) v5** com login por e-mail/senha e dois perfis
   (`GUARDA_VIDAS`, `LIDERANCA`) — `src/auth.ts`.
 - **Tailwind CSS**, mobile-first.
-- Fotos são salvas em `public/uploads` (sistema de arquivos local). Para
-  produção com múltiplos servidores, trocar por um bucket (S3, R2 etc.) em
-  `src/lib/storage.ts` — a assinatura da função não muda para o resto do
-  sistema.
+- Fotos: em produção usam o **Vercel Blob** (ativado quando existe a
+  variável `BLOB_READ_WRITE_TOKEN`); localmente, sem essa variável, caem
+  automaticamente para `public/uploads` (sistema de arquivos) —
+  `src/lib/storage.ts`.
 - Toda escrita passa por **Server Actions** que validam permissão no
   servidor (`src/lib/permissions.ts`), nunca confiando apenas na interface.
 - Log de auditoria em `AuditLog` (tabela do banco) — nunca é apagado.
@@ -191,17 +263,19 @@ necessário reestruturar telas, banco de dados ou permissões.
 
 ---
 
-## 9. Variáveis de ambiente (`.env`)
+## 10. Variáveis de ambiente (`.env`)
 
 O arquivo `.env` já vem preenchido para uso local/teste. Nunca compartilhe
 esse arquivo publicamente (ele está no `.gitignore`, ou seja, não é
-enviado ao Git). Para um ambiente de produção, gere um novo valor seguro
-para `AUTH_SECRET` (pode usar `npx auth secret` no Terminal, dentro da
-pasta do projeto).
+enviado ao Git). Em produção (Vercel), `DATABASE_URL` e
+`BLOB_READ_WRITE_TOKEN` são preenchidos automaticamente ao criar os
+armazenamentos Postgres e Blob (seção 5); só `AUTH_SECRET` precisa ser
+definido manualmente lá, com um valor gerado (`npx auth secret`), diferente
+do usado localmente.
 
 ---
 
-## 10. Comandos úteis (resumo)
+## 11. Comandos úteis (resumo)
 
 | Comando | O que faz |
 |---|---|

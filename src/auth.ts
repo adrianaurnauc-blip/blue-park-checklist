@@ -23,6 +23,10 @@ declare module "@auth/core/jwt" {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
+  // Necessário em produção atrás de proxy/hospedagem (ex: Vercel), que
+  // repassa o Host original — sem isso o NextAuth recusa a requisição
+  // por segurança (UntrustedHost).
+  trustHost: true,
   session: { strategy: "jwt" },
   pages: {
     signIn: "/login",

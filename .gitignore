@@ -30,8 +30,9 @@ yarn-debug.log*
 yarn-error.log*
 .pnpm-debug.log*
 
-# env files (can opt-in for committing if needed)
+# env files (o .env.example é um modelo sem segredos e deve ser commitado)
 .env*
+!.env.example
 
 # vercel
 .vercel
@@ -49,6 +50,9 @@ next-env.d.ts
 skills-lock.json
 /prisma/dev.db
 /.scratch
+
+# gerado automaticamente no build de produção (ver scripts/prepare-production-schema.mjs)
+/prisma/schema.production.prisma
 /public/uploads/*
 !/public/uploads/.gitkeep
 
